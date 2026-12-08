@@ -15,4 +15,14 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      window.dispatchEvent(new Event("medislot:unauthorized"));
+    }
+    return Promise.reject(error);
+  },
+);
+
 export default apiClient;

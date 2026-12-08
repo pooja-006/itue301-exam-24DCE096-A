@@ -111,7 +111,9 @@ function BookAppointmentPage() {
       ) : (
         <section className="panel form-panel">
           {doctors.length === 0 ? (
-            <FeedbackMessage>No doctors are currently available for booking.</FeedbackMessage>
+            <FeedbackMessage>
+              {error || "No doctors are currently available for booking."}
+            </FeedbackMessage>
           ) : (
             <form className="form-stack" onSubmit={handleSubmit}>
               <label>

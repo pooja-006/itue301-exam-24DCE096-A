@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import apiClient from "../api/client.js";
 
 const AuthContext = createContext(null);
@@ -22,6 +22,19 @@ function readStoredSession() {
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStoredSession);
   const { token, user } = session;
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      window.localStorage.removeItem("medislot_token");
+      window.localStorage.removeItem("medislot_user");
+      setSession({ token: null, user: null });
+    }
+
+    window.addEventListener("medislot:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("medislot:unauthorized", handleUnauthorized);
+    };
+  }, []);
 
   function saveSession(session) {
     window.localStorage.setItem("medislot_token", session.token);

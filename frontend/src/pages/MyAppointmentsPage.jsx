@@ -9,13 +9,17 @@ function MyAppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState("");
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [visitFilter, setVisitFilter] = useState("all");
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError("");
 
     apiClient
       .get("/v1/appointments/my")
@@ -23,7 +27,7 @@ function MyAppointmentsPage() {
         if (active) setAppointments(response.data.data.appointments);
       })
       .catch((requestError) => {
-        if (active) setError(apiErrorMessage(requestError));
+        if (active) setLoadError(apiErrorMessage(requestError));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -32,7 +36,7 @@ function MyAppointmentsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadCount]);
 
   const filteredAppointments = useMemo(
     () =>
@@ -48,7 +52,7 @@ function MyAppointmentsPage() {
 
   async function cancelAppointment(appointmentId) {
     setCancellingId(appointmentId);
-    setError("");
+    setActionError("");
     setSuccess("");
 
     try {
@@ -69,7 +73,7 @@ function MyAppointmentsPage() {
       );
       setSuccess(`Appointment ${updatedAppointment.appointmentNumber} was cancelled.`);
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      setActionError(apiErrorMessage(requestError));
     } finally {
       setCancellingId("");
     }
@@ -111,10 +115,22 @@ function MyAppointmentsPage() {
         </div>
       </div>
 
-      <FeedbackMessage>{error}</FeedbackMessage>
+      <FeedbackMessage>{actionError}</FeedbackMessage>
       <FeedbackMessage kind="success">{success}</FeedbackMessage>
       {loading ? (
         <p className="panel">Loading your appointments...</p>
+      ) : loadError ? (
+        <div className="empty-state">
+          <h2>Could not load appointments</h2>
+          <p>{loadError}</p>
+          <button
+            className="button button-secondary"
+            onClick={() => setReloadCount((current) => current + 1)}
+            type="button"
+          >
+            Try again
+          </button>
+        </div>
       ) : filteredAppointments.length === 0 ? (
         <div className="empty-state">
           <h2>No appointments found</h2>
