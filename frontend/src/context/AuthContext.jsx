@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import apiClient from "../api/client.js";
 
 const AuthContext = createContext(null);
@@ -23,18 +23,22 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStoredSession);
   const { token, user } = session;
 
+  const logout = useCallback(() => {
+    window.localStorage.removeItem("medislot_token");
+    window.localStorage.removeItem("medislot_user");
+    setSession({ token: null, user: null });
+  }, []);
+
   useEffect(() => {
     function handleUnauthorized() {
-      window.localStorage.removeItem("medislot_token");
-      window.localStorage.removeItem("medislot_user");
-      setSession({ token: null, user: null });
+      logout();
     }
 
     window.addEventListener("medislot:unauthorized", handleUnauthorized);
     return () => {
       window.removeEventListener("medislot:unauthorized", handleUnauthorized);
     };
-  }, []);
+  }, [logout]);
 
   function saveSession(session) {
     window.localStorage.setItem("medislot_token", session.token);
@@ -48,21 +52,14 @@ export function AuthProvider({ children }) {
     return response.data.data.user;
   }
 
-  async function register({ name, email, password, role }) {
+  async function register({ name, email, password }) {
     const response = await apiClient.post("/v1/auth/register", {
       name,
       email,
       password,
-      role,
     });
     saveSession(response.data.data);
     return response.data.data.user;
-  }
-
-  function logout() {
-    window.localStorage.removeItem("medislot_token");
-    window.localStorage.removeItem("medislot_user");
-    setSession({ token: null, user: null });
   }
 
   const value = { user, token, role: user?.role ?? null, login, register, logout };

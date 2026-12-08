@@ -12,7 +12,6 @@ function LoginPage() {
     name: "",
     email: "",
     password: "",
-    role: "patient",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -58,7 +57,7 @@ function LoginPage() {
         <h1>{isRegistering ? "Join MediSlot" : "Sign in"}</h1>
         <p className="muted">
           {isRegistering
-            ? "Patients can register directly. Doctors need an available seeded doctor email."
+            ? "Create a patient account to book and manage appointments. Doctor accounts are provisioned separately."
             : "Sign in to manage clinic appointments."}
         </p>
         <form className="form-stack" onSubmit={handleSubmit}>
@@ -75,13 +74,6 @@ function LoginPage() {
                   required
                   value={form.name}
                 />
-              </label>
-              <label>
-                Account type
-                <select name="role" onChange={updateField} value={form.role}>
-                  <option value="patient">Patient</option>
-                  <option value="doctor">Doctor (seeded profile only)</option>
-                </select>
               </label>
             </>
           )}

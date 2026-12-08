@@ -19,7 +19,7 @@ MediSlot uses React + Vite for the frontend and Express + MongoDB for the backen
    npm --prefix frontend install
    ```
 
-2. Create `backend/.env` from `backend/.env.example`. Set `PORT`, `MONGODB_URI`, `CLIENT_URL`, and a private `JWT_SECRET` of at least 32 characters. Keep `.env` private; it is ignored by Git.
+2. Create `backend/.env` from `backend/.env.example`. Set `PORT`, `MONGODB_URI`, `CLIENT_URL`, and a private `JWT_SECRET` of at least 32 characters. `CLIENT_URL` accepts comma-separated origins; during development, localhost Vite ports 5173–5199 are also accepted. Keep `.env` private; it is ignored by Git.
 
 3. Start the backend from the project root:
 
@@ -39,12 +39,51 @@ MediSlot uses React + Vite for the frontend and Express + MongoDB for the backen
 
 ## Frontend features
 
-- Patient and seeded-doctor registration/login with persisted one-hour JWT sessions.
+- Patient registration and login; doctor access is provisioned by linking a user to a doctor profile in MongoDB. Login sessions use one-hour JWTs.
 - Home page at `/`, with sign-in and registration at `/login`; protected patient routes at `/book` and `/my-appointments`; doctor-only panel at `/doctor`.
 - `/appointments` redirects to `/my-appointments` for compatibility.
 - Doctor browsing and controlled appointment booking for available consultation types.
 - Appointment list with combined status and visit-type filters; cancellation updates the current list without reloading it.
 - Doctor panel for updating weekly UTC availability and confirming/completing appointments.
+
+### Provision a doctor login for local testing
+
+The register endpoint always creates a patient and ignores any supplied `role`. To attach a login to one of the seeded doctor profiles:
+
+1. Register a user with the exact email of an unclaimed seeded doctor profile.
+2. In `mongosh` connected to the configured database, link the user and promote the role:
+
+   ```javascript
+   const email = "asha.patel@medislot.test";
+   const user = db.users.findOne({ email });
+   const doctor = db.doctors.findOne({ email });
+   if (!user || !doctor) throw new Error("Register the user and choose a seeded doctor email first.");
+   db.users.updateOne({ _id: user._id }, { $set: { role: "doctor" } });
+   db.doctors.updateOne({ _id: doctor._id }, { $set: { user: user._id } });
+   ```
+
+3. Sign in again so the JWT contains the `doctor` role. Configure weekly hours and enable **Accepting appointments** in Doctor Panel.
+
+Seeded doctor profile emails, names, and fees are defined in `backend/src/config/seedDoctors.js`. The video fee is calculated as 80% of the base in-person consultation fee. Available test emails:
+
+- `asha.patel@medislot.test`
+- `rohan.shah@medislot.test`
+- `mira.desai@medislot.test`
+
+## Task 2: API consumption and lazy loading
+
+The frontend API client uses `VITE_API_BASE_URL` (default: `http://localhost:5000/api`) and adds the stored token as a Bearer authorization header. `MyAppointmentsPage` loads `/v1/appointments/my` in `useEffect`, displays loading/error states, logs out and returns to `/` on 401, and applies status and visit-type filters to the loaded array. Booking and cancellation use the API; cancellation updates the current list from the PATCH response without refetching.
+
+`DoctorPanel` is imported with `React.lazy` and rendered inside `Suspense`. It is only accessible to doctors; the fallback text is “Loading doctor tools...”.
+
+### Production bundle comparison
+
+Both measurements use `npm run build` with Vite 6.4.6 and the same project sources; the baseline temporarily used an eager `DoctorPanel` import. The after-build keeps the panel in its own lazy chunk, fetched when the doctor route is opened.
+
+| Build | Main JS bundle | Main gzip | DoctorPanel chunk |
+| --- | ---: | ---: | ---: |
+| Before lazy loading (eager import) | 247.73 kB | 82.20 kB | Included in main bundle |
+| After lazy loading (`React.lazy`) | 243.43 kB | 81.58 kB | 5.74 kB (1.95 kB gzip) |
 
 ## API
 
@@ -52,25 +91,32 @@ Application endpoints are under `/api/v1`. Responses use JSON with a `success` f
 
 | Method | Path | Access |
 | --- | --- | --- |
-| POST | `/api/v1/auth/register` | Public; patient, or doctor using an unclaimed seeded profile email |
+| POST | `/api/v1/auth/register` | Public; always creates a patient account and ignores `role` |
 | POST | `/api/v1/auth/login` | Public |
 | GET | `/api/v1/doctors` | Public; supports `specialization`, `consultationType`, and `isAvailable` filters |
 | GET | `/api/v1/doctors/me` | Doctor |
 | PATCH | `/api/v1/doctors/:id` | Doctor; update own availability |
 | POST | `/api/v1/appointments` | Patient |
-| GET | `/api/v1/appointments/my` | Patient or doctor; supports status/type/date filters |
+| GET | `/api/v1/appointments/my` | Patient; supports status/type/date filters |
+| GET | `/api/v1/appointments/doctor` | Doctor; lists the logged-in doctor's appointments |
 | PATCH | `/api/v1/appointments/:id/cancel` | Owning patient |
 | PATCH | `/api/v1/appointments/:id/status` | Assigned doctor |
 
-Send tokens as `Authorization: Bearer <token>`. Doctor profiles can be claimed by registering with the matching seed email (for example `asha.patel@medislot.test`) and a password of your choice. Doctor appointment times and weekly availability use UTC.
+Send tokens as `Authorization: Bearer <token>`. Appointment booking accepts `doctorId`, `date` (`YYYY-MM-DD`), `timeSlot` (`09:00` through `16:00` in hourly slots), and `visitType` (`in-person` or `video`). Doctor appointment times and weekly availability use UTC.
 
 ## Backend behavior
 
-- Passwords are hashed with bcrypt; JWTs expire after one hour.
+- Registration always creates a patient and ignores a client-supplied role. Passwords are hashed with bcrypt; login JWTs contain `id` and `role` and expire after one hour.
+- `requestLogger` logs method, path, final status, and response time for every request. Appointment body validation runs before authentication/database lookup; invalid requests receive HTTP 400.
+- Unknown routes and unhandled errors return `{ "success": false, "message": "..." }` without stack traces. Cancelling someone else's appointment returns HTTP 403.
 - Appointment fees are calculated by the server from the doctor's base in-person consultation fee; video appointments cost 80%, rounded to the nearest rupee.
-- Video fees are calculated as 80% of the doctor's base in-person consultation fee, rounded to the nearest rupee. The backend applies the same rule.
 - A unique MongoDB index prevents active bookings for the same doctor and timestamp.
 - Patients can cancel their own upcoming booked appointments; doctors can confirm or complete appointments.
+
+### Richardson Maturity Model
+
+The API reaches Level 2: it uses resource-based URLs, HTTP methods, and meaningful status codes.
+It does not reach Level 3 because responses do not include hypermedia links or actions (HATEOAS).
 
 ## Task 5: doctor cache and appointment event
 

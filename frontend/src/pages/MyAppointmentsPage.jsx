@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import apiClient from "../api/client.js";
 import AppointmentCard from "../components/AppointmentCard.jsx";
 import FeedbackMessage from "../components/FeedbackMessage.jsx";
 import apiErrorMessage from "../utils/apiError.js";
 import { formatAppointmentTime } from "../utils/appointmentFormat.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 function MyAppointmentsPage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -18,31 +22,40 @@ function MyAppointmentsPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setLoadError("");
 
-    apiClient
-      .get("/v1/appointments/my")
-      .then((response) => {
+    async function loadAppointments() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await apiClient.get("/v1/appointments/my");
         if (active) setAppointments(response.data.data.appointments);
-      })
-      .catch((requestError) => {
-        if (active) setLoadError(apiErrorMessage(requestError));
-      })
-      .finally(() => {
+      } catch (requestError) {
+        if (!active) return;
+        if (requestError.response?.status === 401) {
+          logout();
+          navigate("/", { replace: true });
+          return;
+        }
+        setError("Unable to load your appointments. Please try again.");
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    }
+
+    loadAppointments();
 
     return () => {
       active = false;
     };
-  }, [reloadCount]);
+  }, [reloadCount, logout, navigate]);
 
   const filteredAppointments = useMemo(
     () =>
       appointments.filter((appointment) => {
-        const matchesStatus =
-          statusFilter === "all" || appointment.status === statusFilter;
+        const normalizedStatus =
+          appointment.status === "pending" ? "booked" : appointment.status;
+        const matchesStatus = statusFilter === "all" || normalizedStatus === statusFilter;
         const matchesVisit =
           visitFilter === "all" || appointment.consultationType === visitFilter;
         return matchesStatus && matchesVisit;
@@ -82,6 +95,11 @@ function MyAppointmentsPage() {
       );
       setSuccess(`Appointment ${updatedAppointment.appointmentNumber} was cancelled.`);
     } catch (requestError) {
+      if (requestError.response?.status === 401) {
+        logout();
+        navigate("/", { replace: true });
+        return;
+      }
       setActionError(apiErrorMessage(requestError));
     } finally {
       setCancellingId("");
@@ -103,11 +121,13 @@ function MyAppointmentsPage() {
               onChange={(event) => setStatusFilter(event.target.value)}
               value={statusFilter}
             >
-              <option value="all">All statuses</option>
-              <option value="pending">Booked</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="all">All</option>
+              <option value="booked">booked</option>
+              <option value="checked-in">checked-in</option>
+              <option value="in-consultation">in-consultation</option>
+              <option value="confirmed">confirmed</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
             </select>
           </label>
           <label>
@@ -116,9 +136,9 @@ function MyAppointmentsPage() {
               onChange={(event) => setVisitFilter(event.target.value)}
               value={visitFilter}
             >
-              <option value="all">All visit types</option>
-              <option value="in-person">In person</option>
-              <option value="video">Video</option>
+              <option value="all">All</option>
+              <option value="in-person">in-person</option>
+              <option value="video">video</option>
             </select>
           </label>
         </div>
@@ -128,10 +148,9 @@ function MyAppointmentsPage() {
       <FeedbackMessage kind="success">{success}</FeedbackMessage>
       {loading ? (
         <p className="panel">Loading your appointments...</p>
-      ) : loadError ? (
+      ) : error ? (
         <div className="empty-state">
-          <h2>Could not load appointments</h2>
-          <p>{loadError}</p>
+          <p>{error}</p>
           <button
             className="button button-secondary"
             onClick={() => setReloadCount((current) => current + 1)}
@@ -155,7 +174,8 @@ function MyAppointmentsPage() {
               fee={appointment.fee}
               key={appointment._id}
               onCancel={
-                appointment.status === "pending" && cancellingId !== appointment._id
+                ["pending", "booked"].includes(appointment.status) &&
+                cancellingId !== appointment._id
                   ? cancelAppointment
                   : undefined
               }

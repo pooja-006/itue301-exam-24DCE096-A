@@ -5,7 +5,7 @@ function requestLogger(request, response, next) {
   response.on("finish", () => {
     const elapsedMs = Date.now() - startedAt;
     console.log(
-      `${request.method} ${requestPath} ${response.statusCode} ${elapsedMs}ms`,
+      `[${request.method}] [${requestPath}] [${response.statusCode}] [${elapsedMs} ms]`,
     );
   });
 

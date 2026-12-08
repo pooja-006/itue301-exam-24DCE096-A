@@ -3,6 +3,17 @@ import apiClient from "../api/client.js";
 import FeedbackMessage from "../components/FeedbackMessage.jsx";
 import apiErrorMessage from "../utils/apiError.js";
 
+const timeSlots = [
+  "09:00",
+  "10:00",
+  "11:00",
+  "12:00",
+  "13:00",
+  "14:00",
+  "15:00",
+  "16:00",
+];
+
 function BookAppointmentPage() {
   const [doctors, setDoctors] = useState([]);
   const [doctorLoading, setDoctorLoading] = useState(true);
@@ -11,7 +22,8 @@ function BookAppointmentPage() {
   const [success, setSuccess] = useState("");
   const [form, setForm] = useState({
     doctorId: "",
-    appointmentDate: "",
+    date: "",
+    timeSlot: "",
     consultationType: "",
   });
 
@@ -76,7 +88,7 @@ function BookAppointmentPage() {
     setLoading(true);
 
     try {
-      const appointmentDate = new Date(`${form.appointmentDate}:00Z`);
+      const appointmentDate = new Date(`${form.date}T${form.timeSlot}:00Z`);
       if (Number.isNaN(appointmentDate.getTime())) {
         setError("Enter a valid appointment date and time.");
         return;
@@ -84,13 +96,14 @@ function BookAppointmentPage() {
 
       const response = await apiClient.post("/v1/appointments", {
         doctorId: form.doctorId,
-        appointmentDate: appointmentDate.toISOString(),
-        consultationType: form.consultationType,
+        date: form.date,
+        timeSlot: form.timeSlot,
+        visitType: form.consultationType,
       });
       setSuccess(
         `Appointment ${response.data.data.appointment.appointmentNumber} has been booked.`,
       );
-      setForm((current) => ({ ...current, appointmentDate: "" }));
+      setForm((current) => ({ ...current, date: "" }));
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {
@@ -155,15 +168,29 @@ function BookAppointmentPage() {
                 </select>
               </label>
               <label>
-                Appointment date and time (UTC)
+                Appointment date (UTC)
                 <input
-                  min={new Date().toISOString().slice(0, 16)}
-                  name="appointmentDate"
+                  min={new Date().toISOString().slice(0, 10)}
+                  name="date"
                   onChange={updateField}
                   required
-                  type="datetime-local"
-                  value={form.appointmentDate}
+                  type="date"
+                  value={form.date}
                 />
+              </label>
+              <label>
+                Time slot (UTC)
+                <select
+                  name="timeSlot"
+                  onChange={updateField}
+                  required
+                  value={form.timeSlot}
+                >
+                  <option value="">Select a time slot</option>
+                  {timeSlots.map((timeSlot) => (
+                    <option key={timeSlot} value={timeSlot}>{timeSlot}</option>
+                  ))}
+                </select>
               </label>
               <div className="fee-summary">
                 <span>Payable fee:</span>

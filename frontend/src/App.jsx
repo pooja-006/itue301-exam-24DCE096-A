@@ -38,7 +38,7 @@ function App() {
         path="/doctor"
         element={
           <ProtectedRoute allowedRoles={["doctor"]}>
-            <Suspense fallback={<main className="page"><p>Loading doctor panel...</p></main>}>
+            <Suspense fallback={<main className="page"><p>Loading doctor tools...</p></main>}>
               <DoctorPanel />
             </Suspense>
           </ProtectedRoute>

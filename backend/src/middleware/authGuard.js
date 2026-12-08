@@ -21,20 +21,25 @@ const authGuard = asyncHandler(async (request, response, next) => {
     throw error;
   }
 
-  if (typeof payload !== "object" || typeof payload.sub !== "string") {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    typeof payload.id !== "string" ||
+    !["patient", "doctor"].includes(payload.role)
+  ) {
     const error = new Error("Token is invalid or has expired.");
     error.statusCode = 401;
     throw error;
   }
 
-  const user = await User.findById(payload.sub).select("_id role");
-  if (!user) {
+  const user = await User.findById(payload.id).select("_id role");
+  if (!user || user.role !== payload.role) {
     const error = new Error("Token is invalid or has expired.");
     error.statusCode = 401;
     throw error;
   }
 
-  request.user = user;
+  request.user = { id: user._id.toString(), role: user.role };
   next();
 });
 

@@ -27,7 +27,6 @@ function errorHandler(error, request, response, next) {
   response.status(statusCode).json({
     success: false,
     message,
-    ...(error.details ? { errors: error.details } : {}),
   });
 }
 

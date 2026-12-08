@@ -44,7 +44,7 @@ function DoctorPanel() {
 
     Promise.all([
       apiClient.get("/v1/doctors/me"),
-      apiClient.get("/v1/appointments/my"),
+      apiClient.get("/v1/appointments/doctor"),
     ])
       .then(([doctorResponse, appointmentResponse]) => {
         if (!active) return;

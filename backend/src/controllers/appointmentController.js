@@ -64,8 +64,16 @@ function appointmentQuery(request) {
   return filter;
 }
 
+function findAppointments(filter) {
+  return Appointment.find(filter)
+    .populate("doctor", "name specialization")
+    .populate("patient", "name email")
+    .sort({ appointmentDate: 1 });
+}
+
 export const createAppointment = asyncHandler(async (request, response) => {
-  const { doctorId, consultationType } = request.body;
+  const { doctorId } = request.body;
+  const consultationType = request.consultationType;
   const doctor = await Doctor.findById(doctorId);
 
   if (!doctor || !doctor.isAvailable) {
@@ -92,7 +100,7 @@ export const createAppointment = asyncHandler(async (request, response) => {
   }
 
   const appointment = await Appointment.create({
-    patient: request.user._id,
+    patient: request.user.id,
     doctor: doctor._id,
     appointmentDate: request.appointmentDate,
     consultationType,
@@ -115,23 +123,22 @@ export const createAppointment = asyncHandler(async (request, response) => {
 
 export const listMyAppointments = asyncHandler(async (request, response) => {
   const filter = appointmentQuery(request);
+  filter.patient = request.user.id;
+  const appointments = await findAppointments(filter);
+  response.json({ success: true, data: { appointments } });
+});
 
-  if (request.user.role === "patient") {
-    filter.patient = request.user._id;
-  } else {
-    const doctor = await Doctor.findOne({ user: request.user._id }).select("_id");
-    if (!doctor) {
-      const error = new Error("Doctor profile not found.");
-      error.statusCode = 404;
-      throw error;
-    }
-    filter.doctor = doctor._id;
+export const listDoctorAppointments = asyncHandler(async (request, response) => {
+  const filter = appointmentQuery(request);
+  const doctor = await Doctor.findOne({ user: request.user.id }).select("_id");
+  if (!doctor) {
+    const error = new Error("Doctor profile not found.");
+    error.statusCode = 404;
+    throw error;
   }
 
-  const appointments = await Appointment.find(filter)
-    .populate("doctor", "name specialization")
-    .populate("patient", "name email")
-    .sort({ appointmentDate: 1 });
+  filter.doctor = doctor._id;
+  const appointments = await findAppointments(filter);
   response.json({ success: true, data: { appointments } });
 });
 
@@ -143,13 +150,15 @@ export const cancelAppointment = asyncHandler(async (request, response) => {
     throw error;
   }
 
-  const appointment = await Appointment.findOne({
-    _id: id,
-    patient: request.user._id,
-  });
+  const appointment = await Appointment.findById(id);
   if (!appointment) {
     const error = new Error("Appointment not found.");
     error.statusCode = 404;
+    throw error;
+  }
+  if (appointment.patient.toString() !== request.user.id) {
+    const error = new Error("You can only cancel your own appointments.");
+    error.statusCode = 403;
     throw error;
   }
   if (
@@ -180,7 +189,7 @@ export const updateAppointmentStatus = asyncHandler(async (request, response) =>
     throw error;
   }
 
-  const doctor = await Doctor.findOne({ user: request.user._id }).select("_id");
+  const doctor = await Doctor.findOne({ user: request.user.id }).select("_id");
   if (!doctor) {
     const error = new Error("Doctor profile not found.");
     error.statusCode = 404;

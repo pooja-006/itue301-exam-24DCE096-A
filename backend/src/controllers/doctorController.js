@@ -44,7 +44,7 @@ function validateAvailability(availability) {
 }
 
 export const getMyDoctor = asyncHandler(async (request, response) => {
-  const doctor = await Doctor.findOne({ user: request.user._id })
+  const doctor = await Doctor.findOne({ user: request.user.id })
     .select("-user -email -__v");
 
   if (!doctor) {
@@ -149,7 +149,7 @@ export const updateDoctor = asyncHandler(async (request, response) => {
   }
 
   const doctor = await Doctor.findOneAndUpdate(
-    { _id: id, user: request.user._id },
+    { _id: id, user: request.user.id },
     { $set: updates },
     { new: true, runValidators: true },
   ).select("-user -email -__v");
