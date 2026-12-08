@@ -4,13 +4,13 @@ import {
   listDoctors,
   updateDoctor,
 } from "../controllers/doctorController.js";
-import authenticate from "../middleware/authenticate.js";
+import authGuard from "../middleware/authGuard.js";
 import authorize from "../middleware/authorize.js";
 
 const router = Router();
 
-router.get("/me", authenticate, authorize("doctor"), getMyDoctor);
+router.get("/me", authGuard, authorize("doctor"), getMyDoctor);
 router.get("/", listDoctors);
-router.patch("/:id", authenticate, authorize("doctor"), updateDoctor);
+router.patch("/:id", authGuard, authorize("doctor"), updateDoctor);
 
 export default router;

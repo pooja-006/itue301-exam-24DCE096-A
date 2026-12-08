@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import asyncHandler from "./asyncHandler.js";
 
-const authenticate = asyncHandler(async (request, response, next) => {
+const authGuard = asyncHandler(async (request, response, next) => {
   const authorization = request.get("authorization");
   const [scheme, token] = authorization?.split(" ") || [];
 
@@ -38,4 +38,4 @@ const authenticate = asyncHandler(async (request, response, next) => {
   next();
 });
 
-export default authenticate;
+export default authGuard;

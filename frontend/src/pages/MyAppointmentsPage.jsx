@@ -50,7 +50,16 @@ function MyAppointmentsPage() {
     [appointments, statusFilter, visitFilter],
   );
 
-  async function cancelAppointment(appointmentId) {
+  async function cancelAppointment(appointmentNo) {
+    const appointment = appointments.find(
+      (item) => item.appointmentNumber === appointmentNo,
+    );
+    if (!appointment) {
+      setActionError("The selected appointment could not be found. Reload and try again.");
+      return;
+    }
+
+    const appointmentId = appointment._id;
     setCancellingId(appointmentId);
     setActionError("");
     setSuccess("");
@@ -147,7 +156,7 @@ function MyAppointmentsPage() {
               key={appointment._id}
               onCancel={
                 appointment.status === "pending" && cancellingId !== appointment._id
-                  ? () => cancelAppointment(appointment._id)
+                  ? cancelAppointment
                   : undefined
               }
               status={appointment.status}

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Appointment from "../models/Appointment.js";
 import Doctor from "../models/Doctor.js";
 import asyncHandler from "../middleware/asyncHandler.js";
+import eventEmitter from "../events/eventEmitter.js";
 
 function isWithinAvailability(doctor, date) {
   const dayOfWeek = date.getUTCDay();
@@ -83,18 +84,32 @@ export const createAppointment = asyncHandler(async (request, response) => {
     throw error;
   }
 
+  const consultationFee = doctor.consultationFees["in-person"];
+  if (typeof consultationFee !== "number" || !Number.isFinite(consultationFee)) {
+    const error = new Error("The doctor does not have a valid base consultation fee.");
+    error.statusCode = 400;
+    throw error;
+  }
+
   const appointment = await Appointment.create({
     patient: request.user._id,
     doctor: doctor._id,
     appointmentDate: request.appointmentDate,
     consultationType,
-    fee:
-      consultationType === "video"
-        ? Math.round(doctor.consultationFees[consultationType] * 0.8)
-        : doctor.consultationFees[consultationType],
+    fee: consultationType === "video"
+      ? Math.round(consultationFee * 0.8)
+      : consultationFee,
   });
-  await appointment.populate("doctor", "name specialization");
 
+  eventEmitter.emit("appointment-booked", {
+    appointmentId: appointment._id,
+    appointmentNumber: appointment.appointmentNumber,
+    patientId: appointment.patient,
+    doctorId: appointment.doctor.toString(),
+    appointmentDate: appointment.appointmentDate,
+  });
+
+  await appointment.populate("doctor", "name specialization");
   response.status(201).json({ success: true, data: { appointment } });
 });
 

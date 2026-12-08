@@ -3,9 +3,22 @@ import { formatAppointmentDate } from "../utils/appointmentFormat.js";
 const statusLabels = {
   pending: "Booked",
   booked: "Booked",
+  "checked-in": "Checked in",
   confirmed: "Confirmed",
+  "in-consultation": "In consultation",
   completed: "Completed",
   cancelled: "Cancelled",
+};
+
+const statusColorMap = {
+  pending: { color: "#315d8a", backgroundColor: "#e9f2fc" },
+  booked: { color: "#315d8a", backgroundColor: "#e9f2fc" },
+  "checked-in": { color: "#0f766e", backgroundColor: "#e6fffb" },
+  confirmed: { color: "#0f766e", backgroundColor: "#e6fffb" },
+  "in-consultation": { color: "#c2410c", backgroundColor: "#fff7ed" },
+  completed: { color: "#17684d", backgroundColor: "#e5f6ed" },
+  cancelled: { color: "#52606d", backgroundColor: "#edf0f2" },
+  unknown: { color: "#52606d", backgroundColor: "#edf0f2" },
 };
 
 function AppointmentCard({
@@ -31,7 +44,10 @@ function AppointmentCard({
             <p className="eyebrow">Appointment {appointmentNo}</p>
             <h2>{doctorName}</h2>
           </div>
-          <span className={`status-badge status-${normalizedStatus}`}>
+          <span
+            className="status-badge"
+            style={statusColorMap[normalizedStatus] || statusColorMap.unknown}
+          >
             {statusLabels[normalizedStatus] || status}
           </span>
         </div>
@@ -53,7 +69,11 @@ function AppointmentCard({
         </div>
       </div>
       {canCancel && (
-        <button className="button button-danger" onClick={onCancel} type="button">
+        <button
+          className="button button-danger"
+          onClick={() => onCancel(appointmentNo)}
+          type="button"
+        >
           Cancel
         </button>
       )}

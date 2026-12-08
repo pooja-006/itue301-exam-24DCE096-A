@@ -18,7 +18,7 @@ function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   if (token) {
-    return <Navigate to={role === "doctor" ? "/doctor" : "/appointments"} replace />;
+    return <Navigate to={role === "doctor" ? "/doctor" : "/my-appointments"} replace />;
   }
 
   function updateField(event) {
@@ -34,7 +34,7 @@ function LoginPage() {
       const user = isRegistering
         ? await register(form)
         : await login(form.email, form.password);
-      navigate(user.role === "doctor" ? "/doctor" : "/appointments", { replace: true });
+      navigate(user.role === "doctor" ? "/doctor" : "/my-appointments", { replace: true });
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
     } finally {

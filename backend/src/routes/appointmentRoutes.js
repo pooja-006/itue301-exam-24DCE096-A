@@ -5,13 +5,13 @@ import {
   listMyAppointments,
   updateAppointmentStatus,
 } from "../controllers/appointmentController.js";
-import authenticate from "../middleware/authenticate.js";
+import authGuard from "../middleware/authGuard.js";
 import authorize from "../middleware/authorize.js";
 import appointmentValidator from "../middleware/appointmentValidator.js";
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authGuard);
 router.post(
   "/",
   authorize("patient"),

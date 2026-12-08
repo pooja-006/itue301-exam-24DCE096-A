@@ -45,7 +45,7 @@ function BookAppointmentPage() {
   const selectedDoctor = doctors.find((doctor) => doctor._id === form.doctorId);
   const fee = useMemo(() => {
     if (!selectedDoctor || !form.consultationType) return null;
-    const consultationFee = selectedDoctor.consultationFees[form.consultationType];
+    const consultationFee = selectedDoctor.consultationFees?.["in-person"];
     if (typeof consultationFee !== "number") return null;
     return form.consultationType === "video"
       ? Math.round(consultationFee * 0.8)
@@ -166,7 +166,7 @@ function BookAppointmentPage() {
                 />
               </label>
               <div className="fee-summary">
-                <span>Appointment fee</span>
+                <span>Payable fee:</span>
                 <strong>
                   {fee === null
                     ? "Select a consultation type"
@@ -177,7 +177,9 @@ function BookAppointmentPage() {
                       }).format(fee)}
                 </strong>
                 {form.consultationType === "video" && (
-                  <small>Video consultations are 80% of the listed doctor fee.</small>
+                  <small>
+                    Video consultations are 80% of the doctor's base in-person consultation fee.
+                  </small>
                 )}
               </div>
               <FeedbackMessage>{error}</FeedbackMessage>

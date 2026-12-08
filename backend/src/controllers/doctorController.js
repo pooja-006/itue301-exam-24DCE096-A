@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Doctor from "../models/Doctor.js";
 import asyncHandler from "../middleware/asyncHandler.js";
+import doctorCache, { DOCTORS_CACHE_KEY } from "../config/doctorCache.js";
 
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -56,22 +57,14 @@ export const getMyDoctor = asyncHandler(async (request, response) => {
 });
 
 export const listDoctors = asyncHandler(async (request, response) => {
-  const filter = {};
   const { specialization, consultationType, isAvailable } = request.query;
 
-  if (specialization) {
-    filter.specialization = new RegExp(
-      specialization.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "i",
-    );
-  }
   if (consultationType) {
     if (!["in-person", "video"].includes(consultationType)) {
       const error = new Error("consultationType must be in-person or video.");
       error.statusCode = 400;
       throw error;
     }
-    filter.consultationTypes = consultationType;
   }
   if (isAvailable !== undefined) {
     if (!["true", "false"].includes(isAvailable)) {
@@ -79,13 +72,46 @@ export const listDoctors = asyncHandler(async (request, response) => {
       error.statusCode = 400;
       throw error;
     }
-    filter.isAvailable = isAvailable === "true";
   }
 
-  const doctors = await Doctor.find(filter)
-    .select("name specialization consultationTypes consultationFees isAvailable availability")
-    .sort({ name: 1 });
-  response.json({ success: true, data: { doctors } });
+  let doctors = doctorCache.get(DOCTORS_CACHE_KEY);
+  if (doctors) {
+    response.set("X-Cache", "HIT");
+  } else {
+    doctors = await Doctor.find()
+      .select("name specialization consultationTypes consultationFees isAvailable availability")
+      .sort({ name: 1 })
+      .lean();
+    doctorCache.set(DOCTORS_CACHE_KEY, doctors);
+    response.set("X-Cache", "MISS");
+  }
+
+  const specializationPattern = specialization
+    ? new RegExp(specialization.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
+    : null;
+  const filteredDoctors = doctors.filter((doctor) => {
+    if (
+      specializationPattern &&
+      !specializationPattern.test(doctor.specialization)
+    ) {
+      return false;
+    }
+    if (
+      consultationType &&
+      !doctor.consultationTypes.includes(consultationType)
+    ) {
+      return false;
+    }
+    if (
+      isAvailable !== undefined &&
+      doctor.isAvailable !== (isAvailable === "true")
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  response.json({ success: true, data: { doctors: filteredDoctors } });
 });
 
 export const updateDoctor = asyncHandler(async (request, response) => {
@@ -134,5 +160,6 @@ export const updateDoctor = asyncHandler(async (request, response) => {
     throw error;
   }
 
+  doctorCache.del(DOCTORS_CACHE_KEY);
   response.json({ success: true, data: { doctor } });
 });

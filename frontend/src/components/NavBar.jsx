@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
-function NavigationBar() {
+function NavBar() {
   const { user, role, logout } = useAuth();
 
   return (
@@ -14,7 +14,7 @@ function NavigationBar() {
         {role === "patient" && (
           <>
             <Link to="/book">Book appointment</Link>
-            <Link to="/appointments">My appointments</Link>
+            <Link to="/my-appointments">My appointments</Link>
           </>
         )}
         {role === "doctor" && <Link to="/doctor">Doctor panel</Link>}
@@ -29,4 +29,4 @@ function NavigationBar() {
   );
 }
 
-export default NavigationBar;
+export default NavBar;
